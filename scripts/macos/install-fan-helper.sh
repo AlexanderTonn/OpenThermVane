@@ -127,5 +127,20 @@ if ! ${SUDO} launchctl kickstart -k "system/${LABEL}"; then
     fi
 fi
 
-echo "Installed ${LABEL}."
-echo "Socket: ${SOCKET_PATH}"
+# launchctl can report a loaded job before the daemon has finished creating
+# its socket. Wait briefly and fail the installation if the service never
+# becomes reachable; otherwise the app would appear installed while fan
+# control silently remains unavailable.
+for attempt in $(/usr/bin/seq 1 20); do
+    if [[ -S "${SOCKET_PATH}" ]]; then
+        echo "Verified helper socket: ${SOCKET_PATH}"
+        echo "Installed ${LABEL}."
+        echo "Socket: ${SOCKET_PATH}"
+        exit 0
+    fi
+    /bin/sleep 0.1
+done
+
+echo "Helper service loaded but socket was not created: ${SOCKET_PATH}" >&2
+${SUDO} launchctl print "system/${LABEL}" >&2 || true
+exit 1

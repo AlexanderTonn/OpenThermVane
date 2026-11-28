@@ -660,13 +660,17 @@ bool readBestGroupTemperature(const AppleSmcReader &smc, const SmcSensorGroup &g
             continue;
         }
 
-        if (!plausibleTemperature(selectedTemperature) || temperature > selectedTemperature) {
-            selectedTemperature = temperature;
-            selectedKey = key;
-        }
+        // Keys in a group are ordered primary -> compatibility fallback and
+        // represent the same physical sensor. Selecting the highest value
+        // caused a stale fallback (commonly 40 C) to mask a fresh lower
+        // reading and made the curve controller oscillate. Use the first
+        // valid key and only try later keys when the preferred key is absent.
+        selectedTemperature = temperature;
+        selectedKey = key;
+        return true;
     }
 
-    return plausibleTemperature(selectedTemperature);
+    return false;
 }
 
 QList<SmcSensorGroup> selectedSmcTemperatureGroups(const AppleSmcReader &smc)
